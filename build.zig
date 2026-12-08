@@ -52,6 +52,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
         .imports = &.{
+            .{ .name = "util", .module = dependencies.util.module("util") },
             .{ .name = "problem", .module = problem_mod },
             .{ .name = "input", .module = b.createModule(.{ .root_source_file = b.path(puzzle.input) }) },
         },

@@ -1,18 +1,24 @@
 const std = @import("std");
-const Io = std.Io;
 
 const problem = @import("problem");
+const util = @import("util");
 const input = @embedFile("input");
 
 pub fn main(init: std.process.Init) !void {
-    var buffer: [4096]u8 = undefined;
-    var stdout: Io.File.Writer = .init(.stdout(), init.io, &buffer);
-    const out = &stdout.interface;
+    const io = init.io;
+    stdio.init(io);
+    const out = stdio.out();
 
-    inline for (.{ problem.part1, problem.part2 }) |part| {
-        if (try part(init.io, init.gpa, input)) |solution|
+    var part1 = io.async(problem.part1, .{ io, init.gpa, input });
+    defer _ = part1.cancel(io) catch null;
+    var part2 = io.async(problem.part2, .{ io, init.gpa, input });
+    defer _ = part2.cancel(io) catch null;
+
+    inline for (.{ &part1, &part2 }) |part| {
+        if (try part.await(io)) |solution|
             try out.print(if (@TypeOf(solution) == []const u8) "{s}\n" else "{any}\n", .{solution});
+        try out.flush();
     }
-
-    try out.flush();
 }
+
+var stdio: util.io.Stdio(4096) = undefined;
