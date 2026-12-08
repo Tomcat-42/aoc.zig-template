@@ -1,14 +1,19 @@
 .{
     .name = .aoc,
-    .fingerprint = 0x808a3f8f305c7ae1,
     .version = "0.1.0",
-    .dependencies = .{},
+    .fingerprint = 0x808a3f8f305c7ae1, // Changing this has security and trust implications.
+    .minimum_zig_version = "0.18.0-dev.1452+1261d08ff",
+    .dependencies = .{
+        .util = .{
+            .url = "https://git.sr.ht/~phugen/util/archive/v0.1.20.tar.gz",
+            .hash = "util-0.1.20-icrIBSoDAQBPV5e-vYdSgc6WfWLMAVae68NXcfON7tCh",
+        },
+    },
     .paths = .{
         "build.zig",
         "build.zig.zon",
         "src",
-        "input",
+        "tools",
         "LICENSE",
-        "README.md",
     },
 }
