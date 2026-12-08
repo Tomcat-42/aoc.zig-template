@@ -72,8 +72,8 @@ fn fetch(io: Io, allocator: Allocator, year: epoch.Year, day: u5, token: []const
     var body: Io.Writer.Allocating = .init(allocator);
     const response = client.fetch(.{
         .location = .{ .url = url },
-        // Unlike `extra_headers`, these are not forwarded to other hosts on redirect.
-        .privileged_headers = &.{.{ .name = "cookie", .value = cookie }},
+        .redirect_behavior = .not_allowed,
+        .extra_headers = &.{.{ .name = "cookie", .value = cookie }},
         .response_writer = &body.writer,
     }) catch |err| process.fatal("unable to fetch '{s}': {t}", .{ url, err });
 
