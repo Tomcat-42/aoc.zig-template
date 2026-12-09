@@ -13,7 +13,7 @@ comptime {
     );
 }
 
-pub fn build(b: *std.Build) void {
+pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
@@ -77,10 +77,6 @@ pub fn build(b: *std.Build) void {
         .root_module = problem_mod,
         .use_llvm = options.use_llvm,
     });
-    const problem_check = b.addTest(.{
-        .name = "problem_check",
-        .root_module = problem_mod,
-    });
     const libaoc_test = b.addTest(.{
         .name = "libaoc_test",
         .root_module = libaoc_mod,
@@ -102,7 +98,7 @@ pub fn build(b: *std.Build) void {
         "--input",  puzzle.input,
     });
     setup_step.dependOn(&setup.step);
-    for ([_]*Compile{ aoc_bin, aoc_check, problem_test, problem_check }) |compile|
+    for ([_]*Compile{ aoc_bin, aoc_check, problem_test }) |compile|
         compile.step.dependOn(&setup.step);
 
     // Install
@@ -123,7 +119,15 @@ pub fn build(b: *std.Build) void {
     // Check
     const check_step = b.step("check", "Check that the build artifacts are up-to-date");
     check_step.dependOn(&aoc_check.step);
-    check_step.dependOn(&problem_check.step);
+    for (try solutions(b)) |solution| check_step.dependOn(&b.addTest(.{
+        .name = "solution_check",
+        .root_module = b.createModule(.{
+            .root_source_file = solution,
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "libaoc", .module = libaoc_mod }},
+        }),
+    }).step);
 
     // Clean
     const clean_step = b.step("clean", "Remove build artifacts");
@@ -152,4 +156,25 @@ fn today(b: *std.Build) struct { year: epoch.Year, day: u5 } {
     const seconds: epoch.EpochSeconds = .{ .secs = @intCast(now) };
     const date = seconds.getEpochDay().calculateYearDay();
     return .{ .year = date.year, .day = date.calculateMonthDay().day_index + 1 };
+}
+
+/// Every solution in `src/<year>/`.
+///
+/// Scanning the source tree is a configure-time side effect, which poisons the configure cache.
+fn solutions(b: *std.Build) ![]const std.Build.LazyPath {
+    b.graph.poisonCache();
+    const io = b.graph.io;
+    var src = try b.root.openDir(io, "src", .{ .iterate = true });
+    defer src.close(io);
+    var walker = try src.walk(b.allocator);
+    defer walker.deinit(io);
+
+    var list: std.ArrayList(std.Build.LazyPath) = .empty;
+    while (try walker.next(io)) |entry| {
+        if (entry.depth() != 2 or !std.mem.endsWith(u8, entry.basename, ".zig")) continue;
+        const year = std.fs.path.dirname(entry.path).?;
+        _ = std.fmt.parseInt(epoch.Year, year, 10) catch continue;
+        try list.append(b.allocator, b.path(b.fmt("src/{s}/{s}", .{ year, entry.basename })));
+    }
+    return list.items;
 }
